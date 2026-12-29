@@ -30,6 +30,12 @@ class MainActivity : ComponentActivity() {
         viewModel.refreshAll()
     }
 
+    private val audioPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) {
+        viewModel.refreshAll()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(
@@ -61,6 +67,7 @@ class MainActivity : ComponentActivity() {
                     state = state,
                     viewModel = viewModel,
                     onRequestBluetoothPermission = ::requestBluetoothPermissions,
+                    onRequestAudioPermission = ::requestAudioPermission,
                     onOpenBluetoothSettings = ::openBluetoothSettings,
                     onOpenVendorBtApp = ::openVendorBtApp,
                     onOpenNotificationSettings = ::openNotificationListenerSettings
@@ -69,9 +76,23 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        viewModel.setForeground(true)
+    }
+
+    override fun onStop() {
+        viewModel.setForeground(false)
+        super.onStop()
+    }
+
     override fun onResume() {
         super.onResume()
         viewModel.refreshAll()
+    }
+
+    private fun requestAudioPermission() {
+        audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
     }
 
     private fun requestBluetoothPermissions() {

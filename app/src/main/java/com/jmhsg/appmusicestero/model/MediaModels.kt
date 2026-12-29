@@ -139,11 +139,22 @@ data class AmbientPalette(
     val tertiary: Color = StereoAccentBlue
 )
 
+data class AudioVisualizerData(
+    val waveform: List<Float> = emptyList(),
+    val bands: List<Float> = List(15) { 0f },
+    val bassEnergy: Float = 0f,
+    val midEnergy: Float = 0f,
+    val trebleEnergy: Float = 0f,
+    val beatPulse: Float = 0f,
+    val isLiveSignal: Boolean = false
+)
+
 data class StereoConnectionStatus(
     val bluetoothEnabled: Boolean = false,
     val bluetoothSupported: Boolean = true,
     val hasBluetoothPermission: Boolean = false,
     val hasNotificationListenerPermission: Boolean = false,
+    val hasAudioPermission: Boolean = false,
     val mediaBrowserConnected: Boolean = false,
     val mediaBrowserServiceName: String = "",
     val activeSessionPackage: String = "",

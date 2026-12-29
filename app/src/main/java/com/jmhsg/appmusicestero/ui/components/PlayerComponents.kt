@@ -5,6 +5,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
@@ -21,7 +22,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -59,19 +59,23 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.jmhsg.appmusicestero.R
 import com.jmhsg.appmusicestero.model.AmbientPalette
+import com.jmhsg.appmusicestero.model.AudioVisualizerData
 import com.jmhsg.appmusicestero.model.LyricLine
 import com.jmhsg.appmusicestero.model.PlaybackStatus
 import com.jmhsg.appmusicestero.model.RepeatModeState
 import com.jmhsg.appmusicestero.model.ShuffleModeState
+import com.jmhsg.appmusicestero.ui.preview.StereoPreviewData
+import com.jmhsg.appmusicestero.ui.theme.AppMusicEsteroTheme
+import com.jmhsg.appmusicestero.ui.theme.StereoAccentEmerald
 import com.jmhsg.appmusicestero.ui.theme.StereoBgCard
 import com.jmhsg.appmusicestero.ui.theme.StereoBgCardElevated
 import com.jmhsg.appmusicestero.ui.theme.StereoOutline
@@ -80,6 +84,7 @@ import com.jmhsg.appmusicestero.ui.theme.StereoTextPrimary
 import com.jmhsg.appmusicestero.ui.theme.StereoTextSecondary
 import com.jmhsg.appmusicestero.util.TimeFormat
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.sin
 
 @Composable
@@ -89,8 +94,13 @@ fun AlbumArtCard(
     isPlaying: Boolean,
     artworkSource: String,
     modifier: Modifier = Modifier,
-    maxSize: Dp = 320.dp
+    maxSize: Dp = 320.dp,
+    visualizer: AudioVisualizerData = AudioVisualizerData(),
+    hasAudioPermission: Boolean = true,
+    onRequestAudioPermission: (() -> Unit)? = null
 ) {
+    val hasArtwork = artwork != null && !artwork.isRecycled
+
     Box(
         modifier = modifier
             .aspectRatio(1f)
@@ -136,18 +146,19 @@ fun AlbumArtCard(
                     modifier = Modifier.fillMaxSize()
                 )
             } else {
-                // Smooth animated audio waveform visualizer when offline or no cover art is available
+                // Audio-reactive waveform visualizer when offline or no cover art is available
                 AudioWaveformVisualizer(
                     isPlaying = isPlaying,
                     primaryColor = palette.primary,
                     secondaryColor = palette.secondary,
                     tertiaryColor = palette.tertiary,
+                    visualizer = visualizer,
                     modifier = Modifier.fillMaxSize()
                 )
             }
         }
 
-        if (artworkSource.isNotBlank()) {
+        if (hasArtwork && artworkSource.isNotBlank()) {
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
@@ -167,6 +178,55 @@ fun AlbumArtCard(
                     color = Color.White.copy(alpha = 0.9f)
                 )
             }
+        } else if (!hasArtwork && !hasAudioPermission && onRequestAudioPermission != null) {
+            Row(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(12.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(Color.Black.copy(alpha = 0.68f))
+                    .border(0.8.dp, palette.primary.copy(alpha = 0.55f), RoundedCornerShape(50))
+                    .clickable(onClick = onRequestAudioPermission)
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(7.dp)
+                        .clip(CircleShape)
+                        .background(palette.primary)
+                )
+                Text(
+                    text = "Sincronizar ritmo",
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = Color.White.copy(alpha = 0.94f)
+                )
+            }
+        } else if (!hasArtwork && isPlaying && visualizer.isLiveSignal) {
+            Row(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(12.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(Color.Black.copy(alpha = 0.58f))
+                    .border(0.5.dp, StereoAccentEmerald.copy(alpha = 0.45f), RoundedCornerShape(50))
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(6.dp)
+                        .clip(CircleShape)
+                        .background(StereoAccentEmerald)
+                )
+                Text(
+                    text = "RITMO EN VIVO",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color.White.copy(alpha = 0.9f)
+                )
+            }
         }
     }
 }
@@ -177,7 +237,8 @@ fun AudioWaveformVisualizer(
     primaryColor: Color,
     secondaryColor: Color,
     tertiaryColor: Color,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    visualizer: AudioVisualizerData = AudioVisualizerData()
 ) {
     val infinite = rememberInfiniteTransition(label = "waveform")
     val phase by infinite.animateFloat(
@@ -189,21 +250,49 @@ fun AudioWaveformVisualizer(
         ),
         label = "wavePhase"
     )
-    val pulse by infinite.animateFloat(
-        initialValue = 0.65f,
+    val fallbackPulse by infinite.animateFloat(
+        initialValue = 0.62f,
         targetValue = 1.0f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1200),
+            animation = tween(durationMillis = 920),
             repeatMode = RepeatMode.Reverse
         ),
         label = "wavePulse"
     )
 
+    val useLive = isPlaying && visualizer.isLiveSignal
+    val smoothBass by animateFloatAsState(
+        targetValue = if (useLive) visualizer.bassEnergy else 0f,
+        animationSpec = tween(durationMillis = 70, easing = LinearEasing),
+        label = "smoothBass"
+    )
+    val smoothMid by animateFloatAsState(
+        targetValue = if (useLive) visualizer.midEnergy else 0f,
+        animationSpec = tween(durationMillis = 75, easing = LinearEasing),
+        label = "smoothMid"
+    )
+    val smoothTreble by animateFloatAsState(
+        targetValue = if (useLive) visualizer.trebleEnergy else 0f,
+        animationSpec = tween(durationMillis = 75, easing = LinearEasing),
+        label = "smoothTreble"
+    )
+    val smoothBeat by animateFloatAsState(
+        targetValue = if (useLive) visualizer.beatPulse else 0f,
+        animationSpec = tween(durationMillis = 65, easing = LinearEasing),
+        label = "smoothBeat"
+    )
+
+    val backdropGlowAlpha = when {
+        useLive -> (0.16f + smoothBass * 0.16f + smoothBeat * 0.16f).coerceAtMost(0.45f)
+        isPlaying -> 0.18f + (fallbackPulse - 0.62f) * 0.14f
+        else -> 0.12f
+    }
+
     Box(
         modifier = modifier.background(
             Brush.radialGradient(
                 colors = listOf(
-                    primaryColor.copy(alpha = 0.18f),
+                    primaryColor.copy(alpha = backdropGlowAlpha),
                     Color(0xFF0A1020),
                     Color(0xFF070B14)
                 )
@@ -219,7 +308,6 @@ fun AudioWaveformVisualizer(
             val w = size.width
             val h = size.height
             val centerY = h / 2f
-            val ampScale = if (isPlaying) pulse else 0.18f
 
             // Subtle horizontal baseline
             drawLine(
@@ -229,14 +317,24 @@ fun AudioWaveformVisualizer(
                 strokeWidth = 1.5f
             )
 
-            // 3 layered harmonic glowing sine waves
-            val waves = listOf(
-                Triple(primaryColor, 0.34f * h * ampScale, 2.2f to 0f),
-                Triple(secondaryColor, 0.24f * h * ampScale, 3.1f to 1.4f),
-                Triple(tertiaryColor, 0.16f * h * ampScale, 4.0f to 2.6f)
-            )
+            // 3 layered harmonic waves driven by real bass/mid/treble + captured waveform when live
+            val waveConfigs = if (useLive) {
+                listOf(
+                    Triple(primaryColor, h * (0.14f + smoothBass * 0.24f + smoothBeat * 0.10f), 2.2f to 0f),
+                    Triple(secondaryColor, h * (0.10f + smoothMid * 0.22f), 3.1f to 1.4f),
+                    Triple(tertiaryColor, h * (0.07f + smoothTreble * 0.18f), 4.2f to 2.6f)
+                )
+            } else {
+                val ampScale = if (isPlaying) fallbackPulse else 0.18f
+                listOf(
+                    Triple(primaryColor, 0.34f * h * ampScale, 2.2f to 0f),
+                    Triple(secondaryColor, 0.24f * h * ampScale, 3.1f to 1.4f),
+                    Triple(tertiaryColor, 0.16f * h * ampScale, 4.0f to 2.6f)
+                )
+            }
 
-            waves.forEachIndexed { idx, (color, amplitude, freqAndOffset) ->
+            val samples = visualizer.waveform
+            waveConfigs.forEachIndexed { idx, (color, amplitude, freqAndOffset) ->
                 val (freq, offset) = freqAndOffset
                 val path = Path()
                 val steps = 72
@@ -245,16 +343,31 @@ fun AudioWaveformVisualizer(
                     val x = t * w
                     // Smooth bell envelope so waves taper gracefully at left & right edges
                     val envelope = sin(t * PI).toFloat()
-                    val y = centerY +
-                        sin((t * freq * 2f * PI).toDouble() + phase * (1f + idx * 0.35f) + offset).toFloat() *
-                        amplitude * envelope
+                    val harmonic = sin(
+                        (t * freq * 2f * PI) + phase * (1f + idx * 0.35f) + offset
+                    ).toFloat()
+
+                    val displacement = if (useLive && samples.isNotEmpty()) {
+                        val samplePos = ((t + idx * 0.17f) % 1f) * (samples.size - 1)
+                        val idx0 = samplePos.toInt().coerceIn(0, samples.lastIndex)
+                        val idx1 = (idx0 + 1).coerceAtMost(samples.lastIndex)
+                        val frac = samplePos - idx0
+                        val pcm = samples[idx0] * (1f - frac) + samples[idx1] * frac
+                        // Blend real audio PCM sample with smooth harmonic carrier
+                        (pcm * 0.62f + harmonic * 0.48f) * amplitude * envelope
+                    } else {
+                        harmonic * amplitude * envelope
+                    }
+
+                    val y = centerY + displacement
                     if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
                 }
+                val glowStrokeWidth = if (useLive) 14f + smoothBeat * 8f else 14f
                 // Soft glow stroke
                 drawPath(
                     path = path,
-                    color = color.copy(alpha = if (isPlaying) 0.28f else 0.14f),
-                    style = Stroke(width = 14f, cap = StrokeCap.Round)
+                    color = color.copy(alpha = if (isPlaying) 0.28f + smoothBeat * 0.14f else 0.14f),
+                    style = Stroke(width = glowStrokeWidth, cap = StrokeCap.Round)
                 )
                 // Crisp foreground stroke
                 drawPath(
@@ -266,20 +379,34 @@ fun AudioWaveformVisualizer(
 
             // Symmetric equalizer spectrum bars centered on the wave
             val barCount = 15
+            val centerIdx = barCount / 2
             val barSpacing = w / (barCount + 1)
             for (i in 1..barCount) {
                 val t = i.toFloat() / (barCount + 1).toFloat()
                 val env = sin(t * PI).toFloat()
-                val waveVal = if (isPlaying) {
-                    (0.35f + 0.65f * kotlin.math.abs(sin((i * 0.7f + phase * 1.6f).toDouble())).toFloat())
-                } else 0.16f
-                val barHeight = (h * 0.28f * env * waveVal).coerceAtLeast(6f)
+                val bandLevel = when {
+                    useLive && visualizer.bands.size >= barCount -> {
+                        // Map center bars to bass/kick and outer bars to mids/treble symmetrically
+                        val distFromCenter = abs((i - 1) - centerIdx)
+                        val bandIndex = (distFromCenter * 2).coerceIn(0, visualizer.bands.lastIndex)
+                        (0.14f + visualizer.bands[bandIndex] * 0.86f + smoothBeat * 0.16f).coerceIn(0.1f, 1.1f)
+                    }
+                    isPlaying -> {
+                        0.32f + 0.68f * abs(sin(i * 0.7f + phase * 1.6f)).toFloat()
+                    }
+                    else -> 0.16f
+                }
+                val maxBarHalfHeight = if (useLive) h * 0.34f else h * 0.28f
+                val barHeight = (maxBarHalfHeight * env * bandLevel).coerceAtLeast(6f)
                 val x = i * barSpacing
+                val barAlpha = if (useLive) {
+                    (0.38f + bandLevel * 0.36f).coerceAtMost(0.85f)
+                } else if (isPlaying) 0.45f else 0.2f
                 drawLine(
-                    color = primaryColor.copy(alpha = if (isPlaying) 0.45f else 0.2f),
+                    color = primaryColor.copy(alpha = barAlpha),
                     start = Offset(x, centerY - barHeight),
                     end = Offset(x, centerY + barHeight),
-                    strokeWidth = 5f,
+                    strokeWidth = 5.5f,
                     cap = StrokeCap.Round
                 )
             }
@@ -626,56 +753,6 @@ private fun ModeChipButton(
 }
 
 @Composable
-fun VolumeBar(
-    current: Int,
-    max: Int,
-    isMuted: Boolean,
-    accentColor: Color,
-    onVolumeChange: (Int) -> Unit,
-    onToggleMute: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(StereoBgCard.copy(alpha = 0.68f))
-            .border(1.dp, StereoOutline.copy(alpha = 0.55f), RoundedCornerShape(16.dp))
-            .padding(horizontal = 12.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        IconButton(onClick = onToggleMute, modifier = Modifier.size(40.dp)) {
-            Icon(
-                painter = painterResource(
-                    if (isMuted || current == 0) R.drawable.ic_volume_off else R.drawable.ic_volume_up
-                ),
-                contentDescription = "Silenciar",
-                tint = if (isMuted) StereoTextMuted else accentColor,
-                modifier = Modifier.size(22.dp)
-            )
-        }
-        Slider(
-            value = current.toFloat(),
-            onValueChange = { onVolumeChange(it.toInt()) },
-            valueRange = 0f..max.coerceAtLeast(1).toFloat(),
-            colors = SliderDefaults.colors(
-                thumbColor = StereoTextPrimary,
-                activeTrackColor = accentColor,
-                inactiveTrackColor = StereoOutline
-            ),
-            modifier = Modifier.weight(1f)
-        )
-        Spacer(modifier = Modifier.width(8.dp))
-        Text(
-            text = "${((current * 100f) / max.coerceAtLeast(1)).toInt()}%",
-            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-            color = StereoTextSecondary,
-            modifier = Modifier.width(42.dp)
-        )
-    }
-}
-
-@Composable
 fun KaraokeLyricsBox(
     lyrics: List<LyricLine>,
     isSynced: Boolean,
@@ -745,6 +822,89 @@ fun KaraokeLyricsBox(
                     )
                 }
             }
+        }
+    }
+}
+
+@Preview(showBackground = true, backgroundColor = 0xFF070B14)
+@Composable
+private fun AlbumArtCardPreview() {
+    AppMusicEsteroTheme {
+        Box(modifier = Modifier.padding(16.dp)) {
+            AlbumArtCard(
+                artwork = null,
+                palette = StereoPreviewData.playingState.palette,
+                isPlaying = true,
+                artworkSource = "",
+                visualizer = AudioVisualizerData(
+                    waveform = List(48) { idx -> sin(idx * 0.45).toFloat() * 0.7f },
+                    bands = listOf(0.88f, 0.76f, 0.65f, 0.58f, 0.72f, 0.61f, 0.49f, 0.42f, 0.55f, 0.64f, 0.46f, 0.38f, 0.31f, 0.27f, 0.22f),
+                    bassEnergy = 0.82f,
+                    midEnergy = 0.58f,
+                    trebleEnergy = 0.36f,
+                    beatPulse = 0.75f,
+                    isLiveSignal = true
+                ),
+                hasAudioPermission = true,
+                modifier = Modifier.width(260.dp)
+            )
+        }
+    }
+}
+
+@Preview(showBackground = true, backgroundColor = 0xFF070B14, widthDp = 420)
+@Composable
+private fun TrackSeekBarPreview() {
+    AppMusicEsteroTheme {
+        Box(modifier = Modifier.padding(16.dp)) {
+            TrackSeekBar(
+                positionMs = 42_000L,
+                durationMs = 224_000L,
+                showRemaining = false,
+                accentColor = StereoPreviewData.playingState.palette.primary,
+                onSeek = {},
+                onToggleRemaining = {}
+            )
+        }
+    }
+}
+
+@Preview(showBackground = true, backgroundColor = 0xFF070B14, widthDp = 460)
+@Composable
+private fun PlaybackControlsRowPreview() {
+    AppMusicEsteroTheme {
+        Box(modifier = Modifier.padding(16.dp)) {
+            PlaybackControlsRow(
+                status = PlaybackStatus.PLAYING,
+                shuffleMode = ShuffleModeState.ON,
+                repeatMode = RepeatModeState.ALL,
+                accentColor = StereoPreviewData.playingState.palette.primary,
+                onPrevious = {},
+                onRewind = {},
+                onPlayPause = {},
+                onForward = {},
+                onNext = {},
+                onToggleShuffle = {},
+                onCycleRepeat = {},
+                onStop = {}
+            )
+        }
+    }
+}
+
+@Preview(showBackground = true, backgroundColor = 0xFF070B14, widthDp = 460, heightDp = 220)
+@Composable
+private fun KaraokeLyricsBoxPreview() {
+    AppMusicEsteroTheme {
+        Box(modifier = Modifier.padding(12.dp)) {
+            KaraokeLyricsBox(
+                lyrics = StereoPreviewData.sampleLyrics,
+                isSynced = true,
+                statusText = "",
+                positionMs = 42_000L,
+                accentColor = StereoPreviewData.playingState.palette.primary,
+                modifier = Modifier.fillMaxSize()
+            )
         }
     }
 }

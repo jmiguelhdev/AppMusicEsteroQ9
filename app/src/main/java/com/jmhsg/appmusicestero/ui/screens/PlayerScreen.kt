@@ -25,14 +25,18 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.jmhsg.appmusicestero.R
+import com.jmhsg.appmusicestero.model.AudioVisualizerData
 import com.jmhsg.appmusicestero.model.StereoUiState
 import com.jmhsg.appmusicestero.ui.components.AlbumArtCard
 import com.jmhsg.appmusicestero.ui.components.EqualizerBars
@@ -40,13 +44,15 @@ import com.jmhsg.appmusicestero.ui.components.KaraokeLyricsBox
 import com.jmhsg.appmusicestero.ui.components.MarqueeText
 import com.jmhsg.appmusicestero.ui.components.PlaybackControlsRow
 import com.jmhsg.appmusicestero.ui.components.TrackSeekBar
-import com.jmhsg.appmusicestero.ui.components.VolumeBar
+import com.jmhsg.appmusicestero.ui.preview.StereoPreviewData
+import com.jmhsg.appmusicestero.ui.theme.AppMusicEsteroTheme
 import com.jmhsg.appmusicestero.ui.theme.StereoAccentCyan
 import com.jmhsg.appmusicestero.ui.theme.StereoAccentEmerald
 import com.jmhsg.appmusicestero.ui.theme.StereoBgCard
 import com.jmhsg.appmusicestero.ui.theme.StereoOutline
 import com.jmhsg.appmusicestero.ui.theme.StereoTextPrimary
 import com.jmhsg.appmusicestero.ui.theme.StereoTextSecondary
+import kotlinx.coroutines.flow.StateFlow
 
 @Composable
 fun PlayerScreen(
@@ -60,12 +66,12 @@ fun PlayerScreen(
     onToggleShuffle: () -> Unit,
     onCycleRepeat: () -> Unit,
     onToggleRemaining: () -> Unit,
-    onVolumeChange: (Int) -> Unit,
-    onToggleMute: () -> Unit,
     onOpenBluetoothSettings: () -> Unit,
     onOpenNotificationSettings: () -> Unit,
     onEnableDemo: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    visualizerFlow: StateFlow<AudioVisualizerData>? = null,
+    onRequestAudioPermission: (() -> Unit)? = null
 ) {
     val accent = state.palette.primary
     val showSeekControls = !state.connectionStatus.activeSessionSourceLabel.startsWith("NWD")
@@ -89,16 +95,15 @@ fun PlayerScreen(
                     verticalArrangement = Arrangement.Center,
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    AlbumArtCard(
-                        artwork = state.track.artwork,
-                        palette = state.palette,
-                        isPlaying = state.playbackStatus.isPlaying,
-                        artworkSource = state.track.artworkSource,
+                    LiveAlbumArtCard(
+                        state = state,
+                        visualizerFlow = visualizerFlow,
+                        onRequestAudioPermission = onRequestAudioPermission,
                         modifier = Modifier.widthIn(max = 440.dp)
                     )
                 }
 
-                // Right column: Metadata + Karaoke Lyrics + Seek + Controls + Volume
+                // Right column: Metadata + Karaoke Lyrics + Seek + Controls
                 Column(
                     modifier = Modifier
                         .weight(0.53f)
@@ -154,15 +159,6 @@ fun PlayerScreen(
                             showSeekControls = showSeekControls,
                             compact = true
                         )
-
-                        VolumeBar(
-                            current = state.volumeCurrent,
-                            max = state.volumeMax,
-                            isMuted = state.isMuted,
-                            accentColor = accent,
-                            onVolumeChange = onVolumeChange,
-                            onToggleMute = onToggleMute
-                        )
                     }
                 }
             }
@@ -176,11 +172,10 @@ fun PlayerScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(18.dp)
             ) {
-                AlbumArtCard(
-                    artwork = state.track.artwork,
-                    palette = state.palette,
-                    isPlaying = state.playbackStatus.isPlaying,
-                    artworkSource = state.track.artworkSource,
+                LiveAlbumArtCard(
+                    state = state,
+                    visualizerFlow = visualizerFlow,
+                    onRequestAudioPermission = onRequestAudioPermission,
                     modifier = Modifier.widthIn(max = 310.dp)
                 )
 
@@ -217,18 +212,34 @@ fun PlayerScreen(
                     showSeekControls = showSeekControls,
                     compact = false
                 )
-
-                VolumeBar(
-                    current = state.volumeCurrent,
-                    max = state.volumeMax,
-                    isMuted = state.isMuted,
-                    accentColor = accent,
-                    onVolumeChange = onVolumeChange,
-                    onToggleMute = onToggleMute
-                )
             }
         }
     }
+}
+
+@Composable
+private fun LiveAlbumArtCard(
+    state: StereoUiState,
+    visualizerFlow: StateFlow<AudioVisualizerData>?,
+    onRequestAudioPermission: (() -> Unit)?,
+    modifier: Modifier = Modifier
+) {
+    val visualizer = if (visualizerFlow != null) {
+        val collected by visualizerFlow.collectAsState()
+        collected
+    } else {
+        AudioVisualizerData()
+    }
+    AlbumArtCard(
+        artwork = state.track.artwork,
+        palette = state.palette,
+        isPlaying = state.playbackStatus.isPlaying,
+        artworkSource = state.track.artworkSource,
+        visualizer = visualizer,
+        hasAudioPermission = state.connectionStatus.hasAudioPermission,
+        onRequestAudioPermission = onRequestAudioPermission,
+        modifier = modifier
+    )
 }
 
 @Composable
@@ -367,4 +378,88 @@ private fun MetaPill(
             .border(1.dp, StereoOutline.copy(alpha = 0.7f), RoundedCornerShape(50))
             .padding(horizontal = 10.dp, vertical = 4.dp)
     )
+}
+
+@Preview(
+    name = "Estéreo Horizontal - Reproduciendo",
+    widthDp = 1024,
+    heightDp = 600,
+    showBackground = true,
+    backgroundColor = 0xFF070B14
+)
+@Composable
+private fun PlayerScreenLandscapePlayingPreview() {
+    AppMusicEsteroTheme {
+        PlayerScreen(
+            state = StereoPreviewData.playingState,
+            onPlayPause = {},
+            onNext = {},
+            onPrevious = {},
+            onStop = {},
+            onSeek = {},
+            onSeekRelative = {},
+            onToggleShuffle = {},
+            onCycleRepeat = {},
+            onToggleRemaining = {},
+            onOpenBluetoothSettings = {},
+            onOpenNotificationSettings = {},
+            onEnableDemo = {}
+        )
+    }
+}
+
+@Preview(
+    name = "Estéreo Horizontal - Esperando BT",
+    widthDp = 1024,
+    heightDp = 600,
+    showBackground = true,
+    backgroundColor = 0xFF070B14
+)
+@Composable
+private fun PlayerScreenLandscapeWaitingPreview() {
+    AppMusicEsteroTheme {
+        PlayerScreen(
+            state = StereoPreviewData.waitingState,
+            onPlayPause = {},
+            onNext = {},
+            onPrevious = {},
+            onStop = {},
+            onSeek = {},
+            onSeekRelative = {},
+            onToggleShuffle = {},
+            onCycleRepeat = {},
+            onToggleRemaining = {},
+            onOpenBluetoothSettings = {},
+            onOpenNotificationSettings = {},
+            onEnableDemo = {}
+        )
+    }
+}
+
+@Preview(
+    name = "Teléfono Vertical - Reproduciendo",
+    widthDp = 412,
+    heightDp = 915,
+    showBackground = true,
+    backgroundColor = 0xFF070B14
+)
+@Composable
+private fun PlayerScreenPortraitPlayingPreview() {
+    AppMusicEsteroTheme {
+        PlayerScreen(
+            state = StereoPreviewData.playingState,
+            onPlayPause = {},
+            onNext = {},
+            onPrevious = {},
+            onStop = {},
+            onSeek = {},
+            onSeekRelative = {},
+            onToggleShuffle = {},
+            onCycleRepeat = {},
+            onToggleRemaining = {},
+            onOpenBluetoothSettings = {},
+            onOpenNotificationSettings = {},
+            onEnableDemo = {}
+        )
+    }
 }

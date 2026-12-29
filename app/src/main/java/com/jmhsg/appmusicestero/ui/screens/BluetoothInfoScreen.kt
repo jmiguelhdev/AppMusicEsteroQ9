@@ -30,10 +30,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.jmhsg.appmusicestero.R
 import com.jmhsg.appmusicestero.model.BluetoothDeviceInfo
 import com.jmhsg.appmusicestero.model.StereoUiState
+import com.jmhsg.appmusicestero.ui.preview.StereoPreviewData
+import com.jmhsg.appmusicestero.ui.theme.AppMusicEsteroTheme
 import com.jmhsg.appmusicestero.ui.theme.StereoAccentAmber
 import com.jmhsg.appmusicestero.ui.theme.StereoAccentCyan
 import com.jmhsg.appmusicestero.ui.theme.StereoAccentEmerald
@@ -512,6 +515,32 @@ private fun InfoRow(label: String, value: String) {
             style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
             color = StereoTextPrimary,
             modifier = Modifier.weight(0.58f)
+        )
+    }
+}
+
+@Preview(
+    name = "Datos Bluetooth y Metadatos",
+    widthDp = 1024,
+    heightDp = 600,
+    showBackground = true,
+    backgroundColor = 0xFF070B14
+)
+@Composable
+private fun BluetoothInfoScreenPreview() {
+    AppMusicEsteroTheme {
+        BluetoothInfoScreen(
+            state = StereoPreviewData.playingState,
+            onRefresh = {},
+            onStartScan = {},
+            onStopScan = {},
+            onConnectDevice = {},
+            onDisconnectDevice = {},
+            onProbeSpp = {},
+            onPairDevice = {},
+            onOpenBluetoothSettings = {},
+            onOpenVendorBtApp = {},
+            onInspectNwd = {}
         )
     }
 }

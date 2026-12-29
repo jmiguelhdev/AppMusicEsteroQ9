@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.jmhsg.appmusicestero.data.BluetoothMediaRepository
+import com.jmhsg.appmusicestero.model.AudioVisualizerData
 import com.jmhsg.appmusicestero.model.BrowseMediaItem
 import com.jmhsg.appmusicestero.model.StereoUiState
 import kotlinx.coroutines.delay
@@ -15,6 +16,7 @@ class StereoViewModel(application: Application) : AndroidViewModel(application) 
 
     private val repository = BluetoothMediaRepository(application)
     val uiState: StateFlow<StereoUiState> = repository.state
+    val visualizerState: StateFlow<AudioVisualizerData> = repository.visualizerState
 
     init {
         repository.start()
@@ -59,4 +61,5 @@ class StereoViewModel(application: Application) : AndroidViewModel(application) 
     fun inspectNwdPackage() = repository.inspectNwdPackage()
     fun exportNwdApks() = repository.exportNwdApks()
     fun clearBluetoothFeedback() = repository.clearBluetoothFeedback()
+    fun setForeground(inForeground: Boolean) = repository.setForeground(inForeground)
 }

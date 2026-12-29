@@ -27,9 +27,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.jmhsg.appmusicestero.R
 import com.jmhsg.appmusicestero.model.StereoUiState
+import com.jmhsg.appmusicestero.ui.preview.StereoPreviewData
+import com.jmhsg.appmusicestero.ui.theme.AppMusicEsteroTheme
 import com.jmhsg.appmusicestero.ui.theme.StereoAccentAmber
 import com.jmhsg.appmusicestero.ui.theme.StereoAccentEmerald
 import com.jmhsg.appmusicestero.ui.theme.StereoBgCard
@@ -41,6 +44,7 @@ import com.jmhsg.appmusicestero.ui.theme.StereoTextSecondary
 fun SettingsScreen(
     state: StereoUiState,
     onRequestBluetoothPermission: () -> Unit,
+    onRequestAudioPermission: () -> Unit,
     onOpenNotificationSettings: () -> Unit,
     onOpenBluetoothSettings: () -> Unit,
     onSetDemoMode: (Boolean) -> Unit,
@@ -81,6 +85,13 @@ fun SettingsScreen(
                 granted = status.hasNotificationListenerPermission,
                 actionLabel = "Abrir ajuste",
                 onAction = onOpenNotificationSettings
+            )
+            PermissionRow(
+                title = "Audio para visualizador (ondas al ritmo)",
+                description = "Permite analizar el audio que suena para mover las ondas de la carátula al ritmo de la música cuando no hay internet.",
+                granted = status.hasAudioPermission,
+                actionLabel = "Conceder",
+                onAction = onRequestAudioPermission
             )
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -252,5 +263,30 @@ private fun ToggleRow(
         }
         Spacer(modifier = Modifier.width(12.dp))
         Switch(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Preview(
+    name = "Ajustes y Permisos",
+    widthDp = 1024,
+    heightDp = 600,
+    showBackground = true,
+    backgroundColor = 0xFF070B14
+)
+@Composable
+private fun SettingsScreenPreview() {
+    AppMusicEsteroTheme {
+        SettingsScreen(
+            state = StereoPreviewData.waitingState,
+            onRequestBluetoothPermission = {},
+            onRequestAudioPermission = {},
+            onOpenNotificationSettings = {},
+            onOpenBluetoothSettings = {},
+            onSetDemoMode = {},
+            onSetKeepScreenOn = {},
+            onSetLockLandscape = {},
+            onSetAutoPreferBt = {},
+            onExportNwdApks = {}
+        )
     }
 }

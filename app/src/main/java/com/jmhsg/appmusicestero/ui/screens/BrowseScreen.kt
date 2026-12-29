@@ -29,10 +29,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.jmhsg.appmusicestero.R
 import com.jmhsg.appmusicestero.model.BrowseMediaItem
 import com.jmhsg.appmusicestero.model.StereoUiState
+import com.jmhsg.appmusicestero.ui.preview.StereoPreviewData
+import com.jmhsg.appmusicestero.ui.theme.AppMusicEsteroTheme
 import com.jmhsg.appmusicestero.ui.theme.StereoBgCard
 import com.jmhsg.appmusicestero.ui.theme.StereoBgCardElevated
 import com.jmhsg.appmusicestero.ui.theme.StereoOutline
@@ -255,6 +258,44 @@ private fun EmptyListHint(text: String) {
             text = text,
             style = MaterialTheme.typography.bodyLarge,
             color = StereoTextSecondary
+        )
+    }
+}
+
+@Preview(
+    name = "Cola y Biblioteca BT",
+    widthDp = 1024,
+    heightDp = 600,
+    showBackground = true,
+    backgroundColor = 0xFF070B14
+)
+@Composable
+private fun BrowseScreenPopulatedPreview() {
+    AppMusicEsteroTheme {
+        BrowseScreen(
+            state = StereoPreviewData.playingState,
+            onOpenBrowseItem = {},
+            onNavigateBack = {},
+            onPlayQueueItem = {}
+        )
+    }
+}
+
+@Preview(
+    name = "Cola y Biblioteca Vacía",
+    widthDp = 1024,
+    heightDp = 600,
+    showBackground = true,
+    backgroundColor = 0xFF070B14
+)
+@Composable
+private fun BrowseScreenEmptyPreview() {
+    AppMusicEsteroTheme {
+        BrowseScreen(
+            state = StereoPreviewData.waitingState,
+            onOpenBrowseItem = {},
+            onNavigateBack = {},
+            onPlayQueueItem = {}
         )
     }
 }

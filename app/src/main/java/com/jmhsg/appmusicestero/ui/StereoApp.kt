@@ -34,16 +34,22 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.jmhsg.appmusicestero.R
+import com.jmhsg.appmusicestero.model.AudioVisualizerData
+import com.jmhsg.appmusicestero.model.BrowseMediaItem
 import com.jmhsg.appmusicestero.model.StereoUiState
+import com.jmhsg.appmusicestero.ui.preview.StereoPreviewData
 import com.jmhsg.appmusicestero.ui.screens.BluetoothInfoScreen
 import com.jmhsg.appmusicestero.ui.screens.BrowseScreen
 import com.jmhsg.appmusicestero.ui.screens.PlayerScreen
 import com.jmhsg.appmusicestero.ui.screens.SettingsScreen
+import com.jmhsg.appmusicestero.ui.theme.AppMusicEsteroTheme
 import com.jmhsg.appmusicestero.ui.theme.StereoAccentEmerald
 import com.jmhsg.appmusicestero.ui.theme.StereoBgCard
 import com.jmhsg.appmusicestero.ui.theme.StereoBgDeep
@@ -53,6 +59,7 @@ import com.jmhsg.appmusicestero.ui.theme.StereoTextPrimary
 import com.jmhsg.appmusicestero.ui.theme.StereoTextSecondary
 import com.jmhsg.appmusicestero.viewmodel.StereoViewModel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.StateFlow
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -69,11 +76,84 @@ fun StereoApp(
     state: StereoUiState,
     viewModel: StereoViewModel,
     onRequestBluetoothPermission: () -> Unit,
+    onRequestAudioPermission: () -> Unit,
     onOpenBluetoothSettings: () -> Unit,
     onOpenVendorBtApp: (String) -> Unit,
     onOpenNotificationSettings: () -> Unit
 ) {
-    var currentTab by rememberSaveable { mutableStateOf(StereoTab.PLAYER) }
+    StereoAppContent(
+        state = state,
+        visualizerFlow = viewModel.visualizerState,
+        onPlayPause = viewModel::togglePlayPause,
+        onNext = viewModel::skipNext,
+        onPrevious = viewModel::skipPrevious,
+        onStop = viewModel::stopPlayback,
+        onSeek = viewModel::seekTo,
+        onSeekRelative = viewModel::seekRelative,
+        onToggleShuffle = viewModel::toggleShuffle,
+        onCycleRepeat = viewModel::cycleRepeatMode,
+        onToggleRemaining = viewModel::toggleRemainingTime,
+        onOpenBrowseItem = viewModel::openBrowseItem,
+        onNavigateBrowseBack = viewModel::navigateBrowseBack,
+        onPlayFromQueue = viewModel::playFromQueue,
+        onRefreshAll = viewModel::refreshAll,
+        onStartScan = viewModel::startScan,
+        onStopScan = viewModel::stopScan,
+        onConnectDevice = viewModel::connectDevice,
+        onDisconnectDevice = viewModel::disconnectDevice,
+        onProbeSpp = viewModel::probeSpp,
+        onPairDevice = viewModel::pairDevice,
+        onInspectNwdPackage = viewModel::inspectNwdPackage,
+        onSetDemoMode = viewModel::setDemoMode,
+        onSetKeepScreenOn = viewModel::setKeepScreenOn,
+        onSetLockLandscape = viewModel::setLockLandscape,
+        onSetAutoPreferBluetoothSession = viewModel::setAutoPreferBluetoothSession,
+        onExportNwdApks = viewModel::exportNwdApks,
+        onRequestBluetoothPermission = onRequestBluetoothPermission,
+        onRequestAudioPermission = onRequestAudioPermission,
+        onOpenBluetoothSettings = onOpenBluetoothSettings,
+        onOpenVendorBtApp = onOpenVendorBtApp,
+        onOpenNotificationSettings = onOpenNotificationSettings
+    )
+}
+
+@Composable
+fun StereoAppContent(
+    state: StereoUiState,
+    onPlayPause: () -> Unit,
+    onNext: () -> Unit,
+    onPrevious: () -> Unit,
+    onStop: () -> Unit,
+    onSeek: (Long) -> Unit,
+    onSeekRelative: (Long) -> Unit,
+    onToggleShuffle: () -> Unit,
+    onCycleRepeat: () -> Unit,
+    onToggleRemaining: () -> Unit,
+    onOpenBrowseItem: (BrowseMediaItem) -> Unit,
+    onNavigateBrowseBack: () -> Unit,
+    onPlayFromQueue: (Long) -> Unit,
+    onRefreshAll: () -> Unit,
+    onStartScan: () -> Unit,
+    onStopScan: () -> Unit,
+    onConnectDevice: (String) -> Unit,
+    onDisconnectDevice: (String) -> Unit,
+    onProbeSpp: (String) -> Unit,
+    onPairDevice: (String) -> Unit,
+    onInspectNwdPackage: () -> Unit,
+    onSetDemoMode: (Boolean) -> Unit,
+    onSetKeepScreenOn: (Boolean) -> Unit,
+    onSetLockLandscape: (Boolean) -> Unit,
+    onSetAutoPreferBluetoothSession: (Boolean) -> Unit,
+    onExportNwdApks: () -> Unit,
+    onRequestBluetoothPermission: () -> Unit,
+    onOpenBluetoothSettings: () -> Unit,
+    onOpenVendorBtApp: (String) -> Unit,
+    onOpenNotificationSettings: () -> Unit,
+    initialTab: StereoTab = StereoTab.PLAYER,
+    visualizerFlow: StateFlow<AudioVisualizerData>? = null,
+    onRequestAudioPermission: () -> Unit = {}
+) {
+    var currentTab by rememberSaveable { mutableStateOf(initialTab) }
 
     val primaryGlow by animateColorAsState(
         targetValue = state.palette.primary,
@@ -123,65 +203,66 @@ fun StereoApp(
                 when (currentTab) {
                     StereoTab.PLAYER -> PlayerScreen(
                         state = state,
-                        onPlayPause = viewModel::togglePlayPause,
-                        onNext = viewModel::skipNext,
-                        onPrevious = viewModel::skipPrevious,
-                        onStop = viewModel::stopPlayback,
-                        onSeek = viewModel::seekTo,
-                        onSeekRelative = viewModel::seekRelative,
-                        onToggleShuffle = viewModel::toggleShuffle,
-                        onCycleRepeat = viewModel::cycleRepeatMode,
-                        onToggleRemaining = viewModel::toggleRemainingTime,
-                        onVolumeChange = viewModel::setVolume,
-                        onToggleMute = viewModel::toggleMute,
+                        onPlayPause = onPlayPause,
+                        onNext = onNext,
+                        onPrevious = onPrevious,
+                        onStop = onStop,
+                        onSeek = onSeek,
+                        onSeekRelative = onSeekRelative,
+                        onToggleShuffle = onToggleShuffle,
+                        onCycleRepeat = onCycleRepeat,
+                        onToggleRemaining = onToggleRemaining,
                         onOpenBluetoothSettings = { currentTab = StereoTab.INFO },
                         onOpenNotificationSettings = onOpenNotificationSettings,
-                        onEnableDemo = { viewModel.setDemoMode(true) }
+                        onEnableDemo = { onSetDemoMode(true) },
+                        visualizerFlow = visualizerFlow,
+                        onRequestAudioPermission = onRequestAudioPermission
                     )
 
                     StereoTab.BROWSE -> BrowseScreen(
                         state = state,
                         onOpenBrowseItem = { item ->
-                            viewModel.openBrowseItem(item)
+                            onOpenBrowseItem(item)
                             if (item.isPlayable) currentTab = StereoTab.PLAYER
                         },
-                        onNavigateBack = viewModel::navigateBrowseBack,
+                        onNavigateBack = onNavigateBrowseBack,
                         onPlayQueueItem = { id ->
-                            viewModel.playFromQueue(id)
+                            onPlayFromQueue(id)
                             currentTab = StereoTab.PLAYER
                         }
                     )
 
                     StereoTab.INFO -> BluetoothInfoScreen(
                         state = state,
-                        onRefresh = viewModel::refreshAll,
+                        onRefresh = onRefreshAll,
                         onStartScan = {
                             if (!state.connectionStatus.hasBluetoothPermission) {
                                 onRequestBluetoothPermission()
                             } else {
-                                viewModel.startScan()
+                                onStartScan()
                             }
                         },
-                        onStopScan = viewModel::stopScan,
-                        onConnectDevice = viewModel::connectDevice,
-                        onDisconnectDevice = viewModel::disconnectDevice,
-                        onProbeSpp = viewModel::probeSpp,
-                        onPairDevice = viewModel::pairDevice,
+                        onStopScan = onStopScan,
+                        onConnectDevice = onConnectDevice,
+                        onDisconnectDevice = onDisconnectDevice,
+                        onProbeSpp = onProbeSpp,
+                        onPairDevice = onPairDevice,
                         onOpenBluetoothSettings = onOpenBluetoothSettings,
                         onOpenVendorBtApp = onOpenVendorBtApp,
-                        onInspectNwd = viewModel::inspectNwdPackage
+                        onInspectNwd = onInspectNwdPackage
                     )
 
                     StereoTab.SETTINGS -> SettingsScreen(
                         state = state,
                         onRequestBluetoothPermission = onRequestBluetoothPermission,
+                        onRequestAudioPermission = onRequestAudioPermission,
                         onOpenNotificationSettings = onOpenNotificationSettings,
                         onOpenBluetoothSettings = onOpenBluetoothSettings,
-                        onSetDemoMode = viewModel::setDemoMode,
-                        onSetKeepScreenOn = viewModel::setKeepScreenOn,
-                        onSetLockLandscape = viewModel::setLockLandscape,
-                        onSetAutoPreferBt = viewModel::setAutoPreferBluetoothSession,
-                        onExportNwdApks = viewModel::exportNwdApks
+                        onSetDemoMode = onSetDemoMode,
+                        onSetKeepScreenOn = onSetKeepScreenOn,
+                        onSetLockLandscape = onSetLockLandscape,
+                        onSetAutoPreferBt = onSetAutoPreferBluetoothSession,
+                        onExportNwdApks = onExportNwdApks
                     )
                 }
             }
@@ -197,12 +278,15 @@ private fun StereoTopBar(
     onSelectTab: (StereoTab) -> Unit,
     onDeviceClick: () -> Unit
 ) {
-    var clockText by remember { mutableStateOf("") }
-    LaunchedEffect(Unit) {
-        val formatter = SimpleDateFormat("HH:mm", Locale.getDefault())
-        while (true) {
-            clockText = formatter.format(Date())
-            delay(15_000L)
+    val isInspection = LocalInspectionMode.current
+    var clockText by remember { mutableStateOf(if (isInspection) "14:35" else "") }
+    LaunchedEffect(isInspection) {
+        if (!isInspection) {
+            val formatter = SimpleDateFormat("HH:mm", Locale.getDefault())
+            while (true) {
+                clockText = formatter.format(Date())
+                delay(15_000L)
+            }
         }
     }
 
@@ -302,6 +386,98 @@ private fun StereoTopBar(
             text = clockText,
             style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
             color = StereoTextPrimary
+        )
+    }
+}
+
+@Preview(
+    name = "App Completa - Reproductor",
+    widthDp = 1024,
+    heightDp = 600,
+    showBackground = true,
+    backgroundColor = 0xFF070B14
+)
+@Composable
+private fun StereoAppPlayerLandscapePreview() {
+    AppMusicEsteroTheme {
+        StereoAppContent(
+            state = StereoPreviewData.playingState,
+            onPlayPause = {},
+            onNext = {},
+            onPrevious = {},
+            onStop = {},
+            onSeek = {},
+            onSeekRelative = {},
+            onToggleShuffle = {},
+            onCycleRepeat = {},
+            onToggleRemaining = {},
+            onOpenBrowseItem = {},
+            onNavigateBrowseBack = {},
+            onPlayFromQueue = {},
+            onRefreshAll = {},
+            onStartScan = {},
+            onStopScan = {},
+            onConnectDevice = {},
+            onDisconnectDevice = {},
+            onProbeSpp = {},
+            onPairDevice = {},
+            onInspectNwdPackage = {},
+            onSetDemoMode = {},
+            onSetKeepScreenOn = {},
+            onSetLockLandscape = {},
+            onSetAutoPreferBluetoothSession = {},
+            onExportNwdApks = {},
+            onRequestBluetoothPermission = {},
+            onOpenBluetoothSettings = {},
+            onOpenVendorBtApp = {},
+            onOpenNotificationSettings = {},
+            initialTab = StereoTab.PLAYER
+        )
+    }
+}
+
+@Preview(
+    name = "App Completa - Esperando BT",
+    widthDp = 1024,
+    heightDp = 600,
+    showBackground = true,
+    backgroundColor = 0xFF070B14
+)
+@Composable
+private fun StereoAppWaitingLandscapePreview() {
+    AppMusicEsteroTheme {
+        StereoAppContent(
+            state = StereoPreviewData.waitingState,
+            onPlayPause = {},
+            onNext = {},
+            onPrevious = {},
+            onStop = {},
+            onSeek = {},
+            onSeekRelative = {},
+            onToggleShuffle = {},
+            onCycleRepeat = {},
+            onToggleRemaining = {},
+            onOpenBrowseItem = {},
+            onNavigateBrowseBack = {},
+            onPlayFromQueue = {},
+            onRefreshAll = {},
+            onStartScan = {},
+            onStopScan = {},
+            onConnectDevice = {},
+            onDisconnectDevice = {},
+            onProbeSpp = {},
+            onPairDevice = {},
+            onInspectNwdPackage = {},
+            onSetDemoMode = {},
+            onSetKeepScreenOn = {},
+            onSetLockLandscape = {},
+            onSetAutoPreferBluetoothSession = {},
+            onExportNwdApks = {},
+            onRequestBluetoothPermission = {},
+            onOpenBluetoothSettings = {},
+            onOpenVendorBtApp = {},
+            onOpenNotificationSettings = {},
+            initialTab = StereoTab.PLAYER
         )
     }
 }

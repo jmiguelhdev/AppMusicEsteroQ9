@@ -32,6 +32,7 @@ import android.os.Build
 import android.os.SystemClock
 import android.view.KeyEvent
 import androidx.core.content.ContextCompat
+import com.jmhsg.appmusicestero.model.AudioVisualizerData
 import com.jmhsg.appmusicestero.model.BluetoothDeviceInfo
 import com.jmhsg.appmusicestero.model.BrowseMediaItem
 import com.jmhsg.appmusicestero.model.PlaybackStatus
@@ -46,10 +47,13 @@ import com.jmhsg.appmusicestero.service.NotificationMediaSnapshot
 import com.jmhsg.appmusicestero.util.ColorExtractor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -69,6 +73,11 @@ class BluetoothMediaRepository(private val context: Context) {
 
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val onlineArtworkFetcher = OnlineArtworkFetcher(appContext)
+    private val visualizerEngine = AudioVisualizerEngine(appContext, ::logEvent)
+    val visualizerState: StateFlow<AudioVisualizerData> = visualizerEngine.data
+    private val isForegroundFlow = MutableStateFlow(true)
+    private var visualizerSyncJob: Job? = null
+
     private var artworkLookupKey: String = ""
     private var sppProbe: BluetoothSppProbe? = null
     private var nwdBtBridge: NwdBtBridge? = null
@@ -307,9 +316,31 @@ class BluetoothMediaRepository(private val context: Context) {
             )
         }
         nwdBtBridge?.bind()
+
+        visualizerSyncJob?.cancel()
+        visualizerSyncJob = ioScope.launch {
+            combine(state, isForegroundFlow) { s, inForeground ->
+                inForeground &&
+                    s.playbackStatus.isPlaying &&
+                    s.track.artwork == null &&
+                    !s.isDemoMode &&
+                    s.connectionStatus.hasAudioPermission
+            }
+                .distinctUntilChanged()
+                .collect { active ->
+                    visualizerEngine.setActive(active)
+                }
+        }
+    }
+
+    fun setForeground(inForeground: Boolean) {
+        isForegroundFlow.value = inForeground
     }
 
     fun stop() {
+        visualizerSyncJob?.cancel()
+        visualizerSyncJob = null
+        visualizerEngine.setActive(false)
         MediaNotificationListenerService.onConnectionChanged = null
         MediaNotificationListenerService.onMediaNotification = null
         nwdBtBridge?.unbind()
@@ -667,6 +698,7 @@ class BluetoothMediaRepository(private val context: Context) {
     private fun refreshPermissionsAndStatus() {
         val btPerm = hasBluetoothConnectPermission()
         val notifPerm = MediaNotificationListenerService.isEnabled(appContext)
+        val audioPerm = visualizerEngine.hasPermission()
         val btEnabled = try {
             bluetoothAdapter?.isEnabled == true
         } catch (_: SecurityException) {
@@ -678,7 +710,8 @@ class BluetoothMediaRepository(private val context: Context) {
                     bluetoothSupported = bluetoothAdapter != null,
                     bluetoothEnabled = btEnabled,
                     hasBluetoothPermission = btPerm,
-                    hasNotificationListenerPermission = notifPerm
+                    hasNotificationListenerPermission = notifPerm,
+                    hasAudioPermission = audioPerm
                 )
             )
         }
